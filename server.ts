@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { NextFunction, Request, Response } from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { sql } from 'drizzle-orm';
@@ -23,12 +24,15 @@ const allowedCorsOrigins = (process.env.CORS_ORIGIN || '')
 
 app.use((req: Request, res: Response, next: NextFunction) => {
   const origin = req.headers.origin;
-  const allowOrigin =
-    !origin || allowedCorsOrigins.length === 0
-      ? origin || '*'
-      : allowedCorsOrigins.includes(origin)
-        ? origin
-        : '';
+  const requestOrigin = `${req.protocol}://${req.get('host')}`;
+  const isSameOrigin = !!origin && origin === requestOrigin;
+  const isAllowedOrigin =
+    !origin ||
+    allowedCorsOrigins.length === 0 ||
+    allowedCorsOrigins.includes(origin) ||
+    isSameOrigin;
+
+  const allowOrigin = !origin ? '*' : isAllowedOrigin ? origin : '';
 
   if (allowOrigin) {
     res.setHeader('Access-Control-Allow-Origin', allowOrigin);
@@ -38,10 +42,10 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
-    return res.sendStatus(allowOrigin ? 204 : 403);
+    return res.sendStatus(isAllowedOrigin ? 204 : 403);
   }
 
-  if (origin && allowedCorsOrigins.length > 0 && !allowedCorsOrigins.includes(origin)) {
+  if (origin && !isAllowedOrigin) {
     return res.status(403).json({ error: 'Origin not allowed' });
   }
 
@@ -123,10 +127,18 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+    const indexPath = path.join(distPath, 'index.html');
+    if (fs.existsSync(distPath)) {
+      app.use(express.static(distPath));
+      app.get('*', (_req, res) => {
+        if (fs.existsSync(indexPath)) {
+          return res.sendFile(indexPath);
+        }
+        return res.status(404).json({ error: 'Frontend build not found.' });
+      });
+    } else {
+      console.warn(`dist folder not found at ${distPath}; serving API only.`);
+    }
   }
 
   app.listen(PORT, '0.0.0.0', () => {
