@@ -9,6 +9,7 @@ import { MissionPlayer } from './components/game/MissionPlayer';
 import { HomeworkNotebook } from './components/game/HomeworkNotebook';
 import { ExamCenter } from './components/game/ExamCenter';
 import { HeroCastleShop } from './components/game/HeroCastleShop';
+import { LearningGamesHub } from './components/game/LearningGamesHub';
 import { ParentPanel } from './components/panels/ParentPanel';
 import { TeacherPanel } from './components/panels/TeacherPanel';
 import { AdminPanel } from './components/panels/AdminPanel';
@@ -24,6 +25,13 @@ import {
   OFFICIAL_SEED_MISSIONS,
   formatPersianDigits,
 } from './shared/curriculum';
+import {
+  GRADE4_SHOWCASE_ANNOUNCEMENTS,
+  GRADE4_SHOWCASE_EXAMS,
+  GRADE4_SHOWCASE_HOMEWORKS,
+  GRADE4_SHOWCASE_TEACHER_MISSIONS,
+  GRADE4_SHOWCASE_VIDEOS,
+} from './shared/grade4Showcase';
 import { BadgeDefinition, getHeroLevel } from './shared/gamification';
 import { MissionItem, StudentWorldData } from './types/game';
 import {
@@ -44,6 +52,7 @@ import {
   Clock,
   Coffee,
   Flame,
+  Gamepad2,
 } from 'lucide-react';
 
 type ShellMode =
@@ -55,35 +64,66 @@ type ShellMode =
   | 'TEACHER_PANEL'
   | 'ADMIN_PANEL';
 
-type StudentSubTab = 'map' | 'homework' | 'exams' | 'castle';
+type StudentSubTab = 'map' | 'arcade' | 'homework' | 'exams' | 'castle';
 
 function buildDemoWorld(gradeId: number): StudentWorldData {
-  const gradeMissions: MissionItem[] = OFFICIAL_SEED_MISSIONS.filter((m) => m.gradeId === gradeId).map(
-    (m, idx) => ({
-      id: gradeId * 100 + idx + 1,
-      gradeId: m.gradeId,
-      bookId: m.bookId,
-      realmId: m.realmId,
-      chapterId: m.chapterId,
-      topicId: m.topicId,
-      academicYear: '1404-1405',
-      difficulty: m.difficulty,
-      learningObjective: m.learningObjective,
-      storyIntro: m.storyIntro,
-      hintText: m.hintText,
-      questionType: m.questionType,
-      promptText: m.promptText,
-      imageDataUrl: null,
-      payload: m.payload as MissionItem['payload'],
-      correctAnswer: m.correctAnswer,
-      explanation: m.explanation,
-      contentSource: 'official_curriculum',
-      reviewStatus: 'approved',
-      completed: false,
-    })
-  );
+  const officialGradeMissions: MissionItem[] = OFFICIAL_SEED_MISSIONS.filter(
+    (m) => m.gradeId === gradeId
+  ).map((m, idx) => ({
+    id: gradeId * 100 + idx + 1,
+    gradeId: m.gradeId,
+    bookId: m.bookId,
+    realmId: m.realmId,
+    chapterId: m.chapterId,
+    topicId: m.topicId,
+    academicYear: '1404-1405',
+    difficulty: m.difficulty,
+    learningObjective: m.learningObjective,
+    storyIntro: m.storyIntro,
+    hintText: m.hintText,
+    questionType: m.questionType,
+    promptText: m.promptText,
+    imageDataUrl: null,
+    payload: m.payload as MissionItem['payload'],
+    correctAnswer: m.correctAnswer,
+    explanation: m.explanation,
+    contentSource: 'official_curriculum',
+    reviewStatus: 'approved',
+    completed: false,
+  }));
 
-  const examQuestions = gradeMissions
+  const teacherDemoMissions: MissionItem[] =
+    gradeId === 4
+      ? GRADE4_SHOWCASE_TEACHER_MISSIONS.map((m, idx) => ({
+          id: 4900 + idx + 1,
+          classroomId: 6,
+          classroomName: 'کلاس چهارم نمونه',
+          teacherName: 'استاد هادی (معلم پایه چهارم)',
+          gradeId: m.gradeId,
+          bookId: m.bookId,
+          realmId: m.realmId,
+          chapterId: m.chapterId,
+          topicId: m.topicId,
+          academicYear: '1404-1405',
+          difficulty: m.difficulty,
+          learningObjective: m.learningObjective,
+          storyIntro: m.storyIntro,
+          hintText: m.hintText,
+          questionType: m.questionType,
+          promptText: m.promptText,
+          imageDataUrl: null,
+          payload: m.payload as MissionItem['payload'],
+          correctAnswer: m.correctAnswer,
+          explanation: m.explanation,
+          contentSource: 'teacher',
+          reviewStatus: 'approved',
+          completed: false,
+        }))
+      : [];
+
+  const gradeMissions: MissionItem[] = [...officialGradeMissions, ...teacherDemoMissions];
+
+  const examQuestions = officialGradeMissions
     .filter((m) => ['mcq', 'true_false', 'fill_blank', 'pattern_puzzle'].includes(m.questionType))
     .map((m, i) => ({
       id: `demo_q_${i}`,
@@ -95,13 +135,144 @@ function buildDemoWorld(gradeId: number): StudentWorldData {
       explanation: m.explanation,
     }));
 
-  const gradeInfo = GRADES.find((g) => g.id === gradeId) || GRADES[2];
+  const gradeInfo = GRADES.find((g) => g.id === gradeId) || GRADES[3];
+
+  const demoHomeworks =
+    gradeId === 4
+      ? GRADE4_SHOWCASE_HOMEWORKS.map((h, idx) => ({
+          id: 900 + idx + 1,
+          classroomId: 6,
+          classroomName: 'کلاس چهارم نمونه',
+          teacherName: 'استاد هادی (معلم پایه چهارم)',
+          classroomIsActive: true,
+          creatorRole: 'teacher',
+          gradeId: h.gradeId,
+          bookId: h.bookId,
+          chapterId: h.chapterId,
+          topicId: h.topicId,
+          title: h.title,
+          description: h.description,
+          dueDate: h.dueDate,
+          attachmentName: null,
+          submission: null,
+          questions: h.questions,
+        }))
+      : [
+          {
+            id: 999,
+            classroomId: null,
+            creatorRole: 'teacher',
+            gradeId,
+            bookId: 'math' as const,
+            chapterId: 'فصل جاری',
+            topicId: 'تکلیف نمونه کلاس',
+            title: `تکلیف روزانه نمونه ${gradeInfo.shortTitle}`,
+            description: 'نمونه تبدیل تکلیف مدرسه به مأموریت بازی در شهر اعداد',
+            dueDate: '۱۴۰۴/۰۹/۱۰',
+            attachmentName: null,
+            submission: null,
+            questions: examQuestions.slice(0, 2).map((q) => ({
+              promptText: q.promptText,
+              options: q.options,
+              correctAnswer: q.correctAnswer,
+              explanation: q.explanation,
+            })),
+          },
+        ];
+
+  const demoExams = [
+    {
+      id: 888,
+      classroomId: null,
+      gradeId,
+      bookId: 'math' as const,
+      examType: 'placement',
+      title: `آزمون تعیین سطح بدون تبلیغ ${gradeInfo.title}`,
+      durationMinutes: 10,
+      maxScore: 20,
+      difficulty: 'medium' as const,
+      questions: examQuestions,
+    },
+    ...(gradeId === 4
+      ? GRADE4_SHOWCASE_EXAMS.map((ex, idx) => ({
+          id: 880 + idx + 1,
+          classroomId: 6,
+          classroomName: 'کلاس چهارم نمونه',
+          teacherName: 'استاد هادی (معلم پایه چهارم)',
+          classroomIsActive: true,
+          gradeId: ex.gradeId,
+          bookId: ex.bookId,
+          examType: ex.examType,
+          title: ex.title,
+          durationMinutes: ex.durationMinutes,
+          maxScore: ex.maxScore,
+          difficulty: ex.difficulty,
+          questions: ex.questions,
+        }))
+      : []),
+  ];
+
+  const demoVideos =
+    gradeId === 4
+      ? GRADE4_SHOWCASE_VIDEOS.map((v, idx) => ({
+          id: 700 + idx + 1,
+          classroomId: 6,
+          classroomName: 'کلاس چهارم نمونه',
+          teacherName: 'استاد هادی (معلم پایه چهارم)',
+          gradeId: v.gradeId,
+          bookId: v.bookId,
+          chapterId: v.chapterId,
+          title: v.title,
+          description: v.description,
+          durationLabel: v.durationLabel,
+          videoUrl: v.videoUrl,
+          followUpQuestion: v.followUpQuestion,
+        }))
+      : [];
+
+  const demoAttempts =
+    gradeId === 4 && officialGradeMissions.length >= 2
+      ? [
+          {
+            id: 5001,
+            studentId: 0,
+            contentId: officialGradeMissions[1].id,
+            gradeId: 4,
+            bookId: officialGradeMissions[1].bookId,
+            topicId: officialGradeMissions[1].topicId,
+            questionType: officialGradeMissions[1].questionType,
+            studentAnswer: '۳۶',
+            isCorrect: false,
+            scoreEarned: 10,
+            coinsEarned: 5,
+            durationSeconds: 32,
+            nextReviewAt: null,
+            createdAt: new Date(Date.now() - 3600 * 1000).toISOString(),
+          },
+          {
+            id: 5002,
+            studentId: 0,
+            contentId: officialGradeMissions[2].id,
+            gradeId: 4,
+            bookId: officialGradeMissions[2].bookId,
+            topicId: officialGradeMissions[2].topicId,
+            questionType: officialGradeMissions[2].questionType,
+            studentAnswer: officialGradeMissions[2].correctAnswer,
+            isCorrect: true,
+            scoreEarned: 40,
+            coinsEarned: 25,
+            durationSeconds: 18,
+            nextReviewAt: null,
+            createdAt: new Date(Date.now() - 7200 * 1000).toISOString(),
+          },
+        ]
+      : [];
 
   return {
     student: {
       id: 0,
       parentUid: 'demo',
-      nickname: 'قهرمان مهمان',
+      nickname: gradeId === 4 ? 'آریا (نمونه کلاس چهارم)' : 'قهرمان مهمان',
       username: null,
       hasPassword: false,
       gradeId,
@@ -113,58 +284,46 @@ function buildDemoWorld(gradeId: number): StudentWorldData {
       equippedPet: 'none',
       castleDecor: '["banner_star"]',
       ownedItems: '["cloak_default","banner_star"]',
-      coins: 150,
-      xp: 40,
-      streakDays: 1,
+      coins: gradeId === 4 ? 185 : 150,
+      xp: gradeId === 4 ? 140 : 40,
+      streakDays: gradeId === 4 ? 4 : 1,
+      currentStreak: gradeId === 4 ? 4 : 1,
+      longestStreak: gradeId === 4 ? 4 : 1,
       dailyLimitMinutes: 45,
-      minutesUsedToday: 5,
+      minutesUsedToday: 8,
       allowOptionalAds: true,
       allowClassJoin: true,
       lastGameType: null,
     },
     missions: gradeMissions,
     recommendedMissionId: gradeMissions[0]?.id ?? null,
-    attempts: [],
-    enrollments: [],
-    homeworks: [
-      {
-        id: 999,
-        classroomId: null,
-        creatorRole: 'teacher',
-        gradeId,
-        bookId: 'math',
-        chapterId: 'فصل جاری',
-        topicId: 'تکلیف نمونه کلاس',
-        title: `تکلیف روزانه نمونه ${gradeInfo.shortTitle}`,
-        description: 'نمونه تبدیل تکلیف مدرسه به مأموریت بازی در شهر اعداد',
-        dueDate: '۱۴۰۴/۰۹/۱۰',
-        attachmentName: null,
-        submission: null,
-        questions: examQuestions.slice(0, 2).map((q) => ({
-          promptText: q.promptText,
-          options: q.options,
-          correctAnswer: q.correctAnswer,
-          explanation: q.explanation,
-        })),
-      },
-    ],
-    exams: [
-      {
-        id: 888,
-        classroomId: null,
-        gradeId,
-        bookId: 'math',
-        examType: 'placement',
-        title: `آزمون تعیین سطح بدون تبلیغ ${gradeInfo.title}`,
-        durationMinutes: 10,
-        maxScore: 20,
-        difficulty: 'medium',
-        questions: examQuestions,
-      },
-    ],
+    attempts: demoAttempts,
+    enrollments:
+      gradeId === 4
+        ? [
+            {
+              enrollmentId: 99,
+              classroomId: 6,
+              classroomName: 'کلاس چهارم نمونه',
+              gradeId: 4,
+              joinCode: 'HR4-27BB',
+              isActive: true,
+              teacherName: 'استاد هادی (معلم پایه چهارم)',
+            },
+          ]
+        : [],
+    homeworks: demoHomeworks,
+    exams: demoExams,
     examAttempts: [],
-    videos: [],
-    announcements: [],
+    videos: demoVideos,
+    announcements:
+      gradeId === 4
+        ? GRADE4_SHOWCASE_ANNOUNCEMENTS.map((a) => ({
+            ...a,
+            classroomId: 6,
+            createdAt: new Date().toISOString(),
+          }))
+        : [],
     globalAnnouncements: [],
     rewardedChestsToday: 0,
   };
@@ -553,6 +712,7 @@ function HeroLandApp() {
                 {(
                   [
                     ['map', 'نقشه سرزمین‌ها', Map, 0],
+                    ['arcade', 'بازی و یادگیری', Gamepad2, 0],
                     ['homework', 'دفتر تکالیف', BookOpenCheck, pendingHwCount],
                     ['exams', 'آزمون‌ها', ClipboardCheck, pendingExamCount],
                     ['castle', 'قلعه و فروشگاه', Castle, 0],
@@ -788,6 +948,10 @@ function HeroLandApp() {
                       soundEngine.playClick();
                       setSubTab('exams');
                     }}
+                    onGoToArcade={() => {
+                      soundEngine.playClick();
+                      setSubTab('arcade');
+                    }}
                     onStudentUpdate={(updated) => {
                       setWorldData((prev) => (prev ? { ...prev, student: updated } : prev));
                       if (!isDemoMode) updateLocalStudent(updated);
@@ -798,11 +962,29 @@ function HeroLandApp() {
                     }}
                   />
                 )}
+                {subTab === 'arcade' && (
+                  <LearningGamesHub
+                    student={worldData.student}
+                    arcadePacks={worldData.arcadePacks || []}
+                    isDemoMode={isDemoMode}
+                    onStudentUpdate={(updated) => {
+                      setWorldData((prev) => (prev ? { ...prev, student: updated } : prev));
+                      if (!isDemoMode) updateLocalStudent(updated);
+                    }}
+                    onBadgesUnlocked={(badges) => {
+                      soundEngine.playVictory();
+                      setUnlockedBadgesModal(badges);
+                    }}
+                    onRefresh={() => !isDemoMode && loadStudentWorld(worldData.student.id)}
+                  />
+                )}
                 {subTab === 'homework' && (
                   <HomeworkNotebook
                     studentId={worldData.student.id}
                     gradeId={worldData.student.gradeId}
                     homeworks={worldData.homeworks}
+                    attempts={worldData.attempts}
+                    missions={worldData.missions}
                     isDemoMode={isDemoMode}
                     onRefresh={() => !isDemoMode && loadStudentWorld(worldData.student.id)}
                     onBadgesUnlocked={(badges) => {

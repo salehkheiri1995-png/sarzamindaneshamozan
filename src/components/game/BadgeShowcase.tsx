@@ -5,8 +5,10 @@ import {
   BookCheck,
   Calculator,
   Compass,
+  Crown,
   Flame,
   Lock,
+  Medal,
   Rocket,
   ShoppingBag,
   Sparkles,
@@ -26,6 +28,8 @@ const ICON_MAP: Record<BadgeDefinition['iconName'], React.ElementType> = {
   ShoppingBag,
   Compass,
   BookCheck,
+  Crown,
+  Medal,
 };
 
 export function BadgeShowcase({

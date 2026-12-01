@@ -1,12 +1,22 @@
 import React, { useState } from 'react';
 import { StudentProfile } from '../../context/AuthContext';
 import { SHOP_ITEMS, ShopItem, formatPersianDigits } from '../../shared/curriculum';
-import { BadgeDefinition } from '../../shared/gamification';
+import { BadgeDefinition, SHOP_HONOR_BADGES } from '../../shared/gamification';
 import { HeroAvatarSvg } from './HeroAvatarSvg';
 import { BadgeShowcase } from './BadgeShowcase';
 import { apiFetch } from '../../lib/api';
 import { soundEngine } from '../../lib/sound';
-import { Gift, Check, Coins, ShieldAlert, PlayCircle } from 'lucide-react';
+import {
+  Award,
+  Check,
+  Coins,
+  Crown,
+  Gift,
+  Medal,
+  PlayCircle,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react';
 
 interface HeroCastleShopProps {
   student: StudentProfile;
@@ -116,6 +126,53 @@ export function HeroCastleShop({
     }
   };
 
+  const handleBuyHonorBadge = async (badge: BadgeDefinition & { shopPrice: number }) => {
+    setMessage(null);
+    if (earnedBadges.includes(badge.id)) {
+      setMessage(`نشان افتخار «${badge.title}» قبلاً در کلکسیون تو ثبت شده است.`);
+      return;
+    }
+    if (student.coins < badge.shopPrice) {
+      setMessage('سکه‌های تو برای خرید این نشان افتخار هنوز کافی نیست!');
+      return;
+    }
+
+    if (isDemoMode) {
+      const nextEarned = [...new Set([...earnedBadges, badge.id])];
+      soundEngine.playVictory();
+      onStudentUpdate({
+        ...student,
+        coins: student.coins - badge.shopPrice,
+        earnedBadges: JSON.stringify(nextEarned),
+      });
+      onBadgesUnlocked?.([badge]);
+      setMessage(`تبریک قهرمان! «${badge.title}» به تالار افتخارات قلعه تو اضافه شد.`);
+      return;
+    }
+
+    setBusyItem(badge.id);
+    try {
+      const res = await apiFetch<{
+        student: StudentProfile;
+        newlyUnlockedBadges?: BadgeDefinition[];
+      }>(`/api/students/${student.id}/shop/buy`, {
+        method: 'POST',
+        body: JSON.stringify({ badgeId: badge.id }),
+      });
+      soundEngine.playVictory();
+      onStudentUpdate(res.student);
+      onBadgesUnlocked?.(
+        res.newlyUnlockedBadges?.length ? res.newlyUnlockedBadges : [badge]
+      );
+      setMessage(`تبریک قهرمان! «${badge.title}» با موفقیت خریداری و در تالار افتخارات ثبت شد.`);
+      onRefresh();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'خرید نشان افتخار انجام نشد.');
+    } finally {
+      setBusyItem(null);
+    }
+  };
+
   const startOptionalRewardedChest = () => {
     if (rewardedChestsToday >= 3) {
       setMessage('سقف امروز صندوق جایزه اختیاری (۳ بار در روز) پر شده است.');
@@ -174,6 +231,17 @@ export function HeroCastleShop({
 
   const visibleItems =
     filter === 'all' ? SHOP_ITEMS : SHOP_ITEMS.filter((i) => i.category === filter);
+
+  const unownedHonorBadges = SHOP_HONOR_BADGES.filter((b) => !earnedBadges.includes(b.id));
+  const affordableHonorBadges = unownedHonorBadges.filter((b) => student.coins >= b.shopPrice);
+  const nextLockedHonorBadge =
+    unownedHonorBadges.find((b) => student.coins < b.shopPrice) || null;
+
+  const getBadgeIcon = (iconName: BadgeDefinition['iconName']) => {
+    if (iconName === 'Crown') return Crown;
+    if (iconName === 'Medal') return Medal;
+    return Award;
+  };
 
   return (
     <div className="space-y-7">
@@ -271,6 +339,107 @@ export function HeroCastleShop({
       {message && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-950">
           {message}
+        </div>
+      )}
+
+      {/* Special Honor Badge Suggestion (Unlocks when student has collected enough coins) */}
+      {affordableHonorBadges.length > 0 ? (
+        <section className="rounded-3xl border-2 border-amber-400 bg-gradient-to-l from-amber-50 via-white to-indigo-50/70 p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-stone-950 shadow-xs">
+                <Sparkles className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-extrabold text-stone-900">
+                  پیشنهاد ویژه قلعه: نشان افتخار آماده دریافت است!
+                </h3>
+                <p className="mt-0.5 text-xs sm:text-sm text-stone-700">
+                  سکه‌های جمع‌آوری‌شده تو ({formatPersianDigits(student.coins)} سکه) برای خرید{' '}
+                  {affordableHonorBadges.length > 1
+                    ? `${formatPersianDigits(affordableHonorBadges.length)} نشان افتخار ویژه`
+                    : `«${affordableHonorBadges[0].title}»`}{' '}
+                  کافی است! می‌توانی همین حالا آن را به تالار افتخاراتت اضافه کنی.
+                </p>
+              </div>
+            </div>
+            {nextLockedHonorBadge && (
+              <span className="text-xs font-bold text-indigo-800 tabular-nums">
+                نشان بعدی در {formatPersianDigits(nextLockedHonorBadge.shopPrice - student.coins)} سکه دیگر
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {affordableHonorBadges.map((badge) => {
+              const Icon = getBadgeIcon(badge.iconName);
+              return (
+                <div
+                  key={badge.id}
+                  className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 bg-white ${badge.borderClass}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${badge.bgClass} ${badge.borderClass}`}
+                    >
+                      <Icon className="h-6 w-6" style={{ color: badge.colorHex }} />
+                    </div>
+                    <div>
+                      <h4 className={`text-sm font-extrabold ${badge.textClass}`}>{badge.title}</h4>
+                      <p className="mt-0.5 text-xs text-stone-600 leading-relaxed">
+                        {badge.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-[#F1E8D8] pt-3">
+                    <span className="inline-flex items-center gap-1 text-xs font-extrabold text-amber-800 tabular-nums">
+                      <Coins className="h-4 w-4 text-amber-600" />
+                      {formatPersianDigits(badge.shopPrice)} سکه
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busyItem === badge.id}
+                      onClick={() => handleBuyHonorBadge(badge)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer whitespace-nowrap"
+                    >
+                      <Award className="h-3.5 w-3.5" />
+                      <span>{busyItem === badge.id ? 'در حال ثبت...' : 'خرید نشان افتخار'}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : nextLockedHonorBadge ? (
+        <section className="rounded-2xl border border-[#E5DAC5] bg-[#FBF7EF] px-5 py-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-2 font-extrabold text-stone-800">
+              <Award className="h-4 w-4 text-amber-700 shrink-0" />
+              <span>هدف نشان افتخار ویژه: «{nextLockedHonorBadge.title}»</span>
+            </span>
+            <span className="font-bold text-amber-800 tabular-nums">
+              {formatPersianDigits(student.coins)} از {formatPersianDigits(nextLockedHonorBadge.shopPrice)} سکه (
+              {formatPersianDigits(nextLockedHonorBadge.shopPrice - student.coins)} سکه مانده)
+            </span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-[#E5DAC5] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-amber-600 transition-all duration-300"
+              style={{
+                width: `${Math.min(
+                  100,
+                  Math.max(4, Math.round((student.coins / nextLockedHonorBadge.shopPrice) * 100))
+                )}%`,
+              }}
+            />
+          </div>
+        </section>
+      ) : (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 text-xs font-extrabold text-emerald-900 flex items-center gap-2">
+          <Crown className="h-4 w-4 text-emerald-700 shrink-0" />
+          <span>تبریک! تمام نشان‌های افتخار ویژه فروشگاه قلعه را با موفقیت دریافت کرده‌ای.</span>
         </div>
       )}
 

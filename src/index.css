@@ -41,6 +41,99 @@
   }
 }
 
+@keyframes popScore {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.75);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -8px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -44px) scale(0.95);
+  }
+}
+
+@keyframes burstRing {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.1);
+  }
+}
+
+@keyframes shakeWrong {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes conveyorScroll {
+  0% {
+    transform: translateX(-48px);
+  }
+  100% {
+    transform: translateX(0px);
+  }
+}
+
+@keyframes twinkleStar {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes thrusterFlicker {
+  0%, 100% {
+    transform: scaleX(0.92) scaleY(0.95);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scaleX(1.25) scaleY(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes gentleSway {
+  0%, 100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes flutterWing {
+  0%, 100% {
+    transform: translateY(0px) scaleX(1);
+  }
+  50% {
+    transform: translateY(-5px) scaleX(0.72);
+  }
+}
+
 .animate-float-slow {
   animation: floatSlow 4.5s ease-in-out infinite;
 }
@@ -49,9 +142,72 @@
   animation: cloudDrift 16s ease-in-out infinite;
 }
 
+.animate-pop-score {
+  animation: popScore 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-burst-ring {
+  animation: burstRing 0.45s ease-out forwards;
+}
+
+.animate-shake-wrong {
+  animation: shakeWrong 0.35s ease-in-out;
+}
+
+.animate-conveyor-scroll {
+  animation: conveyorScroll 1.2s linear infinite;
+}
+
+.animate-twinkle {
+  animation: twinkleStar 2.6s ease-in-out infinite;
+}
+
+.animate-thruster {
+  animation: thrusterFlicker 0.18s ease-in-out infinite;
+}
+
+.animate-gentle-sway {
+  transform-origin: bottom center;
+  animation: gentleSway 3.4s ease-in-out infinite;
+}
+
+.animate-flutter {
+  animation: flutterWing 0.9s ease-in-out infinite;
+}
+
+.card-3d-stage {
+  perspective: 900px;
+}
+
+.card-3d-inner {
+  transform-style: preserve-3d;
+  transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-3d-flipped {
+  transform: rotateY(180deg);
+}
+
+.card-3d-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-3d-back {
+  transform: rotateY(180deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
-  .animate-cloud-drift {
+  .animate-cloud-drift,
+  .animate-pop-score,
+  .animate-burst-ring,
+  .animate-shake-wrong,
+  .animate-conveyor-scroll,
+  .animate-twinkle,
+  .animate-thruster,
+  .animate-gentle-sway,
+  .animate-flutter {
     animation: none;
   }
 }

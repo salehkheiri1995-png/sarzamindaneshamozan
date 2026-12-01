@@ -1,5 +1,6 @@
 import { DbUser } from '../../../context/AuthContext';
 import { BookId, DifficultyLevel } from '../../../shared/curriculum';
+import { TeacherArcadePackRow } from '../../../shared/arcadePacks';
 
 export interface TeacherQuestionRow {
   id: number;
@@ -27,9 +28,25 @@ export interface TeacherQuestionResponseRow {
   contentId: number | null;
   studentId: number;
   studentName: string;
+  gradeId?: number;
+  classroomId?: number | null;
+  classroomName?: string | null;
+  bookId?: string;
+  topicId?: string;
+  questionType?: string;
+  promptText?: string;
+  correctAnswer?: string;
   studentAnswer: string | null;
+  correctedAnswer?: string | null;
   isCorrect: boolean;
+  scoreEarned?: number;
+  coinsEarned?: number;
   durationSeconds: number;
+  teacherReviewed?: boolean;
+  teacherFeedback?: string | null;
+  teacherVoiceNote?: string | null;
+  reviewedAt?: string | null;
+  isTeacherQuestion?: boolean;
   createdAt: string;
 }
 
@@ -114,6 +131,7 @@ export interface TeacherSubmissionRow {
   autoScore: number;
   teacherScore: number | null;
   teacherFeedback: string | null;
+  teacherVoiceNote?: string | null;
   status: string;
   submittedAt?: string | null;
   answers?: Array<{
@@ -192,11 +210,24 @@ export interface TeacherClassKpi {
   needsAttentionCount: number;
 }
 
+export interface TeacherPrivateNoteRow {
+  id: number;
+  teacherUid: string;
+  studentId: number;
+  category: 'strength' | 'weakness' | 'observation';
+  strengthsText: string;
+  weaknessesText: string;
+  noteText: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TeacherDashboardData {
   user: DbUser;
   classrooms: TeacherClassroomRow[];
   enrollments: TeacherEnrollmentRow[];
   classStudentStats?: TeacherStudentStatRow[];
+  privateNotes?: TeacherPrivateNoteRow[];
   questions: TeacherQuestionRow[];
   questionResponses?: TeacherQuestionResponseRow[];
   homeworks: TeacherHomeworkRow[];
@@ -214,6 +245,7 @@ export interface TeacherDashboardData {
     scheduledDate: string | null;
   }>;
   classKpis?: TeacherClassKpi[];
+  arcadePacks?: TeacherArcadePackRow[];
 }
 
 export type TeacherDeleteTarget =

@@ -26,6 +26,9 @@ import {
 import { HeroAvatarSvg } from './HeroAvatarSvg';
 import { ConfettiBurst } from './ConfettiBurst';
 import { BadgeShowcase } from './BadgeShowcase';
+import { WeakTopicsPracticeSection } from './WeakTopicsPracticeSection';
+import { InteractiveLessonVideo } from './InteractiveLessonVideo';
+import { VoiceNotePlayer } from '../common/VoiceNoteControl';
 import { soundEngine } from '../../lib/sound';
 import { apiFetch } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
@@ -37,7 +40,6 @@ import {
   Bell,
   Coffee,
   ArrowRight,
-  ExternalLink,
   Megaphone,
   GraduationCap,
   Lock,
@@ -51,6 +53,7 @@ import {
   BookOpenCheck,
   ClipboardCheck,
   AlertCircle,
+  Gamepad2,
 } from 'lucide-react';
 
 interface WorldHubProps {
@@ -60,6 +63,7 @@ interface WorldHubProps {
   onSelectMission: (mission: MissionItem) => void;
   onGoToHomework?: () => void;
   onGoToExams?: () => void;
+  onGoToArcade?: () => void;
   onStudentUpdate?: (student: StudentProfile) => void;
   onBadgesUnlocked?: (badges: BadgeDefinition[]) => void;
 }
@@ -71,6 +75,7 @@ export function WorldHub({
   onSelectMission,
   onGoToHomework,
   onGoToExams,
+  onGoToArcade,
   onStudentUpdate,
   onBadgesUnlocked,
 }: WorldHubProps) {
@@ -208,6 +213,7 @@ export function WorldHub({
       m.contentSource === 'teacher' ||
       m.contentSource === 'ai_generated'
   );
+  const reviewedAttempts = world.attempts.filter((a) => Boolean(a.teacherReviewed));
   const hasTeacherTasks =
     pendingHomeworks.length > 0 || pendingExams.length > 0 || teacherMissions.length > 0;
 
@@ -284,7 +290,8 @@ export function WorldHub({
                       <p className="text-[11px] font-bold text-teal-800 inline-flex items-center gap-1">
                         <GraduationCap className="h-3.5 w-3.5" />
                         <span>
-                          سؤال معلم کلاس{m.classroomName ? ` (${m.classroomName})` : ''}
+                          {m.teacherName ? `معلم: ${m.teacherName}` : 'سؤال معلم کلاس'}
+                          {m.classroomName ? ` · کلاس ${m.classroomName}` : ''}
                         </span>
                       </p>
                     )}
@@ -459,6 +466,36 @@ export function WorldHub({
         </div>
       </section>
 
+      {/* Play-to-Learn Arcade Spotlight */}
+      {onGoToArcade && (
+        <section className="rounded-3xl border border-slate-700 bg-gradient-to-l from-[#0F172A] via-[#1E293B] to-[#0F172A] text-white p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-stone-950">
+              <Gamepad2 className="h-6 w-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-amber-300">
+                جدید · تالار بازی‌های تعاملی ({gradeInfo.shortTitle})
+              </p>
+              <h2 className="text-lg sm:text-xl font-extrabold">
+                فقط تکلیف نیست! با ۶ بازی انیمیشنی و واقعی درس‌ها را یاد بگیر
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-300">
+                موشک‌سواری فضایی · جفت‌سازی گنج · باغبان گلخانه · دفاع از قلعه · شکار واژه‌ها · ترازوی کسرها
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onGoToArcade()}
+            className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-5 py-3 text-sm font-extrabold text-stone-950 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Play className="h-4 w-4" />
+            <span>ورود به بازی‌ها</span>
+          </button>
+        </section>
+      )}
+
       {/* Teacher Class Tasks: Pending / Revision Homeworks, Unattempted Exams & Teacher Questions */}
       {hasTeacherTasks && (
         <section className="rounded-3xl border border-teal-200 bg-white p-5 sm:p-6 space-y-4">
@@ -513,6 +550,7 @@ export function WorldHub({
                     </div>
                     <p className="text-sm font-extrabold text-stone-900 line-clamp-1">{hw.title}</p>
                     <p className="text-xs text-stone-600 line-clamp-1">
+                      {hw.teacherName ? `معلم: ${hw.teacherName} · ` : ''}
                       {hw.classroomName ? `کلاس ${hw.classroomName} · ` : ''}
                       {toPersianDigits(hw.questions.length)} تمرین
                     </p>
@@ -550,6 +588,7 @@ export function WorldHub({
                   </div>
                   <p className="text-sm font-extrabold text-stone-900 line-clamp-1">{ex.title}</p>
                   <p className="text-xs text-stone-600 tabular-nums">
+                    {ex.teacherName ? `معلم: ${ex.teacherName} · ` : ''}
                     {ex.classroomName ? `کلاس ${ex.classroomName} · ` : ''}
                     {toPersianDigits(ex.questions.length)} سؤال · بارم {toPersianDigits(ex.maxScore)}
                   </p>
@@ -564,41 +603,143 @@ export function WorldHub({
               </div>
             ))}
 
-            {teacherMissions.map((m) => (
-              <div
-                key={`tm-${m.id}`}
-                className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                    <span className="text-amber-900 inline-flex items-center gap-1">
-                      <GraduationCap className="h-3.5 w-3.5" />
-                      سؤال معلم{m.classroomName ? ` · ${m.classroomName}` : ''}
-                    </span>
-                    {m.completed ? (
-                      <span className="text-emerald-700 inline-flex items-center gap-1">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        پاسخ داده شده
+            {teacherMissions.map((m) => {
+              const latestAttempt = world.attempts.find((a) => a.contentId === m.id);
+              const needsPracticeAgain = latestAttempt && !latestAttempt.isCorrect;
+              return (
+                <div
+                  key={`tm-${m.id}`}
+                  className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 ${
+                    needsPracticeAgain
+                      ? 'border-rose-300 bg-rose-50/40'
+                      : 'border-amber-200 bg-amber-50/40'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                      <span className="text-amber-900 inline-flex items-center gap-1">
+                        <GraduationCap className="h-3.5 w-3.5" />
+                        {m.teacherName ? `معلم: ${m.teacherName}` : 'سؤال معلم'}
+                        {m.classroomName ? ` · ${m.classroomName}` : ''}
                       </span>
-                    ) : (
-                      <span className="text-amber-800">در انتظار پاسخ</span>
+                      {m.completed ? (
+                        <span className="text-emerald-700 inline-flex items-center gap-1">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          پاسخ داده شده
+                        </span>
+                      ) : needsPracticeAgain ? (
+                        <span className="text-rose-700 inline-flex items-center gap-1">
+                          <AlertCircle className="h-3.5 w-3.5" />
+                          نیازمند اصلاح
+                        </span>
+                      ) : (
+                        <span className="text-amber-800">در انتظار پاسخ</span>
+                      )}
+                    </div>
+                    <p className="text-sm font-extrabold text-stone-900 line-clamp-1">{m.topicId}</p>
+                    <p className="text-xs text-stone-700 line-clamp-2">{m.promptText}</p>
+                    {latestAttempt?.teacherReviewed && (
+                      <div className="rounded-xl border border-teal-200 bg-white px-2.5 py-2 text-[11px] space-y-1.5">
+                        {latestAttempt.correctedAnswer && (
+                          <p className="font-bold text-indigo-900">
+                            پاسخ اصلاح‌شده: {latestAttempt.correctedAnswer}
+                          </p>
+                        )}
+                        {latestAttempt.teacherFeedback && (
+                          <p className="font-semibold text-teal-900 line-clamp-2">
+                            بازخورد معلم: {latestAttempt.teacherFeedback}
+                          </p>
+                        )}
+                        {latestAttempt.teacherVoiceNote && (
+                          <VoiceNotePlayer
+                            src={latestAttempt.teacherVoiceNote}
+                            title="یادداشت صوتی معلم"
+                            compact
+                          />
+                        )}
+                      </div>
                     )}
                   </div>
-                  <p className="text-sm font-extrabold text-stone-900 line-clamp-1">{m.topicId}</p>
-                  <p className="text-xs text-stone-700 line-clamp-2">{m.promptText}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onSelectMission(m);
+                    }}
+                    className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer whitespace-nowrap"
+                  >
+                    {m.completed
+                      ? 'مرور دوباره'
+                      : needsPracticeAgain
+                        ? 'اصلاح و پاسخ دوباره'
+                        : 'پاسخ به سؤال معلم'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    onSelectMission(m);
-                  }}
-                  className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer whitespace-nowrap"
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Teacher Reviews & Corrections on Recorded Missions */}
+      {reviewedAttempts.length > 0 && (
+        <section className="rounded-3xl border border-indigo-200 bg-white p-5 space-y-3">
+          <h3 className="text-sm sm:text-base font-extrabold text-stone-900 flex items-center gap-2">
+            <GraduationCap className="h-5 w-5 text-indigo-700" />
+            <span>بازبینی و راهنمای معلم روی مأموریت‌های اخیر</span>
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {reviewedAttempts.slice(0, 4).map((ra) => {
+              const relatedMission = ra.contentId
+                ? world.missions.find((m) => m.id === ra.contentId)
+                : undefined;
+              return (
+                <div
+                  key={`rev-${ra.id}`}
+                  className="rounded-2xl border border-[#EFE6D5] bg-[#FBF7EF] p-3.5 text-xs space-y-1.5"
                 >
-                  {m.completed ? 'مرور دوباره' : 'پاسخ به سؤال معلم'}
-                </button>
-              </div>
-            ))}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-stone-900">{ra.topicId}</span>
+                    <span
+                      className={`inline-flex items-center gap-1 font-bold ${
+                        ra.isCorrect ? 'text-emerald-700' : 'text-amber-800'
+                      }`}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {ra.isCorrect ? 'تأیید‌شده توسط معلم' : 'نیازمند تمرین بیشتر'}
+                    </span>
+                  </div>
+                  {ra.correctedAnswer && (
+                    <p className="text-indigo-900 font-bold">
+                      پاسخ اصلاح‌شده: {ra.correctedAnswer}
+                    </p>
+                  )}
+                  {ra.teacherFeedback && (
+                    <p className="text-stone-700 leading-relaxed">{ra.teacherFeedback}</p>
+                  )}
+                  {ra.teacherVoiceNote && (
+                    <VoiceNotePlayer
+                      src={ra.teacherVoiceNote}
+                      title="یادداشت صوتی معلم"
+                      compact
+                    />
+                  )}
+                  {relatedMission && !ra.isCorrect && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onSelectMission(relatedMission);
+                      }}
+                      className="inline-flex items-center gap-1 font-extrabold text-teal-700 hover:underline cursor-pointer pt-1"
+                    >
+                      <Play className="h-3 w-3" />
+                      <span>تمرین مجدد این مأموریت</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
@@ -639,6 +780,9 @@ export function WorldHub({
           </button>
         </section>
       )}
+
+      {/* Weak Topics Analysis & Targeted Mission Recommendations from worldData */}
+      <WeakTopicsPracticeSection worldData={world} onSelectMission={onSelectMission} />
 
       {/* Adaptive Smart Practice Mode Card */}
       {!isDemoMode && adaptiveData && adaptiveData.missions.length > 0 && (
@@ -988,6 +1132,7 @@ export function WorldHub({
                   <div>
                     <p className="text-sm font-extrabold text-stone-900">{v.title}</p>
                     <p className="text-xs text-stone-600">
+                      {v.teacherName ? `معلم: ${v.teacherName} · ` : ''}
                       {v.classroomName ? `${v.classroomName} · ` : ''}
                       {v.chapterId} · مدت {v.durationLabel}
                     </p>
@@ -1057,20 +1202,7 @@ export function WorldHub({
 
             <p className="text-sm text-stone-600">{activeVideo.description}</p>
 
-            <div className="rounded-2xl border border-stone-200 bg-[#FBF7EF] p-4 flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-stone-700 truncate">
-                لینک فیلم آموزشی معلم: {activeVideo.videoUrl}
-              </span>
-              <a
-                href={activeVideo.videoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-3.5 py-2 text-xs font-bold text-white shrink-0"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                <span>باز کردن فیلم</span>
-              </a>
-            </div>
+            <InteractiveLessonVideo video={activeVideo} />
 
             {/* Post-Video Comprehension Question */}
             <div className="rounded-2xl border border-teal-200 bg-teal-50/50 p-4 space-y-3">

@@ -2,11 +2,22 @@ export interface BadgeDefinition {
   id: string;
   title: string;
   description: string;
-  iconName: 'Rocket' | 'Calculator' | 'Target' | 'Flame' | 'Award' | 'ShoppingBag' | 'Compass' | 'BookCheck';
+  iconName:
+    | 'Rocket'
+    | 'Calculator'
+    | 'Target'
+    | 'Flame'
+    | 'Award'
+    | 'ShoppingBag'
+    | 'Compass'
+    | 'BookCheck'
+    | 'Crown'
+    | 'Medal';
   colorHex: string;
   bgClass: string;
   borderClass: string;
   textClass: string;
+  shopPrice?: number;
 }
 
 export const BADGES: BadgeDefinition[] = [
@@ -90,7 +101,45 @@ export const BADGES: BadgeDefinition[] = [
     borderClass: 'border-violet-200',
     textClass: 'text-violet-700',
   },
+  {
+    id: 'honor_silver_shield',
+    title: 'نشان افتخار سپر سیمین',
+    description: 'نشان ویژه فروشگاه قلعه برای قهرمانان کوشا (۱۵۰ سکه)',
+    iconName: 'Medal',
+    colorHex: '#0F766E',
+    bgClass: 'bg-teal-50',
+    borderClass: 'border-teal-300',
+    textClass: 'text-teal-800',
+    shopPrice: 150,
+  },
+  {
+    id: 'honor_golden_crest',
+    title: 'نشان افتخار تاج زرین',
+    description: 'نشان پرشکوه پس‌انداز و تلاش علمی در قلعه (۲۵۰ سکه)',
+    iconName: 'Crown',
+    colorHex: '#B45309',
+    bgClass: 'bg-amber-50',
+    borderClass: 'border-amber-300',
+    textClass: 'text-amber-800',
+    shopPrice: 250,
+  },
+  {
+    id: 'honor_grand_champion',
+    title: 'نشان افتخار قهرمان اسطوره‌ای',
+    description: 'عالی‌ترین نشان افتخار قلعه ویژه گردآورندگان ۴۰۰ سکه تلاش',
+    iconName: 'Award',
+    colorHex: '#4338CA',
+    bgClass: 'bg-indigo-50',
+    borderClass: 'border-indigo-300',
+    textClass: 'text-indigo-800',
+    shopPrice: 400,
+  },
 ];
+
+export const SHOP_HONOR_BADGES = BADGES.filter(
+  (b): b is BadgeDefinition & { shopPrice: number } =>
+    typeof b.shopPrice === 'number' && b.shopPrice > 0
+);
 
 export interface HeroLevelInfo {
   level: number;

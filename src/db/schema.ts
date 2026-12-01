@@ -117,10 +117,16 @@ export const missionAttempts = pgTable('mission_attempts', {
   topicId: text('topic_id').notNull(),
   questionType: text('question_type').notNull(),
   studentAnswer: text('student_answer'),
+  correctedAnswer: text('corrected_answer'),
   isCorrect: boolean('is_correct').notNull(),
   scoreEarned: integer('score_earned').notNull().default(0),
   coinsEarned: integer('coins_earned').notNull().default(0),
   durationSeconds: integer('duration_seconds').notNull().default(0),
+  teacherReviewed: boolean('teacher_reviewed').notNull().default(false),
+  teacherFeedback: text('teacher_feedback'),
+  teacherVoiceNote: text('teacher_voice_note'),
+  reviewedByUid: text('reviewed_by_uid'),
+  reviewedAt: timestamp('reviewed_at'),
   nextReviewAt: timestamp('next_review_at'),
   createdAt: timestamp('created_at').defaultNow(),
 });
@@ -154,6 +160,7 @@ export const homeworkSubmissions = pgTable('homework_submissions', {
   autoScore: integer('auto_score').notNull().default(0),
   teacherScore: integer('teacher_score'),
   teacherFeedback: text('teacher_feedback'),
+  teacherVoiceNote: text('teacher_voice_note'),
   status: text('status').notNull().default('submitted'), // submitted | graded | needs_revision
   submittedAt: timestamp('submitted_at').defaultNow(),
 });
@@ -252,6 +259,34 @@ export const aiReportCache = pgTable('ai_report_cache', {
   reportJson: text('report_json').notNull(),
   createdAt: timestamp('created_at').defaultNow(),
   expiresAt: timestamp('expires_at').notNull(),
+});
+
+export const teacherPrivateNotes = pgTable('teacher_private_notes', {
+  id: serial('id').primaryKey(),
+  teacherUid: text('teacher_uid').notNull(),
+  studentId: integer('student_id')
+    .references(() => studentProfiles.id, { onDelete: 'cascade' })
+    .notNull(),
+  category: text('category').notNull().default('observation'), // 'strength' | 'weakness' | 'observation'
+  strengthsText: text('strengths_text').notNull().default(''),
+  weaknessesText: text('weaknesses_text').notNull().default(''),
+  noteText: text('note_text').notNull().default(''),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export const teacherArcadePacks = pgTable('teacher_arcade_packs', {
+  id: serial('id').primaryKey(),
+  teacherUid: text('teacher_uid').notNull(),
+  classroomId: integer('classroom_id').references(() => classrooms.id, { onDelete: 'set null' }),
+  gradeId: integer('grade_id').notNull(),
+  gameId: text('game_id').notNull(), // castle_defense | word_science_hunt | balance_lab | space_rocket | memory_match | garden_sorter
+  bookId: text('book_id').notNull().default('math'),
+  title: text('title').notNull(),
+  configJson: text('config_json').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
 });
 
 // Relations

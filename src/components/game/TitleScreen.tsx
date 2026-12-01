@@ -36,7 +36,7 @@ export function TitleScreen({
   onOpenPortalLogin,
   onEnterDemo,
 }: TitleScreenProps) {
-  const [demoGrade, setDemoGrade] = React.useState<number>(3);
+  const [demoGrade, setDemoGrade] = React.useState<number>(4);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {

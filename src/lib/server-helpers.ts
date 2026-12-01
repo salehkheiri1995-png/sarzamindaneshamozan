@@ -44,6 +44,20 @@ export function isValidSafeImage(value: unknown): string | null {
   return null;
 }
 
+export function isValidSafeAudio(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const trimmed = value.trim();
+  if (trimmed.length > 2_800_000) return null; // ~2MB base64 audio limit
+  if (
+    /^data:audio\/(webm|ogg|mp4|mpeg|mp3|wav|aac|x-m4a|3gpp)(;[a-zA-Z0-9=._-]+)*;base64,[A-Za-z0-9+/=]+$/.test(
+      trimmed
+    )
+  ) {
+    return trimmed;
+  }
+  return null;
+}
+
 export function toEnglishDigits(str: string): string {
   return str
     .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))

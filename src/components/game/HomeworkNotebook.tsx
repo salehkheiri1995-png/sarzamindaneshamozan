@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { HomeworkItem, HomeworkQuestion } from '../../types/game';
+import { HomeworkItem, HomeworkQuestion, MissionAttemptItem, MissionItem } from '../../types/game';
 import { REALMS, BookId, formatPersianDigits } from '../../shared/curriculum';
 import { BadgeDefinition } from '../../shared/gamification';
 import { apiFetch } from '../../lib/api';
 import { soundEngine } from '../../lib/sound';
+import { VoiceNotePlayer } from '../common/VoiceNoteControl';
 import {
   BookOpenCheck,
   CheckCircle2,
@@ -17,12 +18,15 @@ import {
   ChevronDown,
   ChevronUp,
   RotateCcw,
+  GraduationCap,
 } from 'lucide-react';
 
 interface HomeworkNotebookProps {
   studentId: number;
   gradeId: number;
   homeworks: HomeworkItem[];
+  attempts?: MissionAttemptItem[];
+  missions?: MissionItem[];
   isDemoMode: boolean;
   onRefresh: () => void;
   onBadgesUnlocked?: (badges: BadgeDefinition[]) => void;
@@ -32,6 +36,8 @@ export function HomeworkNotebook({
   studentId,
   gradeId,
   homeworks,
+  attempts = [],
+  missions = [],
   isDemoMode,
   onRefresh,
   onBadgesUnlocked,
@@ -499,8 +505,13 @@ export function HomeworkNotebook({
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-stone-500">
                     <span>
-                      {hw.creatorRole === 'teacher' ? 'تکلیف رسمی معلم' : 'تکلیف ثبت‌شده والدین'} · {realm.bookTitle}
-                      {hw.classroomName ? ` (${hw.classroomName})` : ''}
+                      {hw.creatorRole === 'teacher'
+                        ? hw.teacherName
+                          ? `تکلیف معلم: ${hw.teacherName}`
+                          : 'تکلیف رسمی معلم'
+                        : 'تکلیف ثبت‌شده والدین'}{' '}
+                      · {realm.bookTitle}
+                      {hw.classroomName ? ` · کلاس ${hw.classroomName}` : ''}
                       {hw.classroomIsActive === false && (
                         <span className="mr-1.5 text-rose-700 font-extrabold">· کلاس بسته‌شده</span>
                       )}
@@ -519,7 +530,7 @@ export function HomeworkNotebook({
                   </p>
 
                   {needsRevision && (
-                    <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 space-y-1">
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 space-y-2">
                       <p className="font-extrabold inline-flex items-center gap-1.5 text-amber-900">
                         <AlertCircle className="h-4 w-4 shrink-0" />
                         <span>نیازمند اصلاح و ارسال مجدد توسط معلم</span>
@@ -528,6 +539,13 @@ export function HomeworkNotebook({
                         <p className="font-semibold leading-relaxed">
                           یادداشت معلم: {hw.submission.teacherFeedback}
                         </p>
+                      )}
+                      {hw.submission?.teacherVoiceNote && (
+                        <VoiceNotePlayer
+                          src={hw.submission.teacherVoiceNote}
+                          title="یادداشت صوتی معلم برای این تکلیف"
+                          compact
+                        />
                       )}
                     </div>
                   )}
@@ -578,53 +596,146 @@ export function HomeworkNotebook({
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 border-t border-[#F1E8D8] pt-3.5">
-                  {isDone ? (
-                    <div className="text-xs font-bold text-emerald-800 space-y-0.5">
-                      <p className="tabular-nums">
-                        {needsRevision ? 'ارسال‌شده (نیازمند اصلاح)' : 'انجام‌شده'} · نمره خودکار:{' '}
-                        {formatPersianDigits(hw.submission!.autoScore)}٪
-                        {hw.submission!.teacherScore !== null &&
-                          ` · نمره معلم: ${formatPersianDigits(hw.submission!.teacherScore)} از ۲۰`}
-                      </p>
-                      {!needsRevision && hw.submission!.teacherFeedback && (
-                        <p className="text-stone-600 font-medium">
-                          بازخورد معلم: {hw.submission!.teacherFeedback}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-xs font-bold text-amber-800">در انتظار انجام</span>
+                <div className="space-y-3 border-t border-[#F1E8D8] pt-3.5">
+                  {isDone && !needsRevision && hw.submission?.teacherVoiceNote && (
+                    <VoiceNotePlayer
+                      src={hw.submission.teacherVoiceNote}
+                      title="یادداشت صوتی معلم برای این تکلیف"
+                      compact
+                    />
                   )}
-
-                  <button
-                    type="button"
-                    onClick={() => startHomeworkMission(hw)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-white cursor-pointer whitespace-nowrap ${
-                      needsRevision
-                        ? 'bg-amber-600 hover:bg-amber-700'
-                        : 'bg-teal-700 hover:bg-teal-800'
-                    }`}
-                  >
-                    {needsRevision ? (
-                      <RotateCcw className="h-4 w-4" />
+                  <div className="flex items-center justify-between gap-3">
+                    {isDone ? (
+                      <div className="text-xs font-bold text-emerald-800 space-y-0.5">
+                        <p className="tabular-nums">
+                          {needsRevision ? 'ارسال‌شده (نیازمند اصلاح)' : 'انجام‌شده'} · نمره خودکار:{' '}
+                          {formatPersianDigits(hw.submission!.autoScore)}٪
+                          {hw.submission!.teacherScore !== null &&
+                            ` · نمره معلم: ${formatPersianDigits(hw.submission!.teacherScore)} از ۲۰`}
+                        </p>
+                        {!needsRevision && hw.submission!.teacherFeedback && (
+                          <p className="text-stone-600 font-medium">
+                            بازخورد معلم: {hw.submission!.teacherFeedback}
+                          </p>
+                        )}
+                      </div>
                     ) : (
-                      <Play className="h-4 w-4" />
+                      <span className="text-xs font-bold text-amber-800">در انتظار انجام</span>
                     )}
-                    <span>
-                      {needsRevision
-                        ? 'اصلاح و ارسال مجدد'
-                        : isDone
-                          ? 'مرور مجدد'
-                          : 'شروع مأموریت تکلیف'}
-                    </span>
-                  </button>
+
+                    <button
+                      type="button"
+                      onClick={() => startHomeworkMission(hw)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-white cursor-pointer whitespace-nowrap ${
+                        needsRevision
+                          ? 'bg-amber-600 hover:bg-amber-700'
+                          : 'bg-teal-700 hover:bg-teal-800'
+                      }`}
+                    >
+                      {needsRevision ? (
+                        <RotateCcw className="h-4 w-4" />
+                      ) : (
+                        <Play className="h-4 w-4" />
+                      )}
+                      <span>
+                        {needsRevision
+                          ? 'اصلاح و ارسال مجدد'
+                          : isDone
+                            ? 'مرور مجدد'
+                            : 'شروع مأموریت تکلیف'}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
       )}
+
+      {/* Teacher Voice & Written Reviews on Descriptive / Mission Attempts */}
+      {(() => {
+        const reviewedMissionNotes = attempts.filter(
+          (a) =>
+            Boolean(a.teacherReviewed) &&
+            Boolean(a.teacherVoiceNote || a.teacherFeedback || a.correctedAnswer)
+        );
+        if (reviewedMissionNotes.length === 0) return null;
+        return (
+          <section className="rounded-3xl border border-indigo-200 bg-white p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base sm:text-lg font-extrabold text-stone-900 flex items-center gap-2">
+                <GraduationCap className="h-5 w-5 text-indigo-700 shrink-0" />
+                <span>بازخوردهای صوتی و اصلاحی معلم روی مأموریت‌ها</span>
+              </h3>
+              <span className="text-xs font-bold text-indigo-800 tabular-nums">
+                {formatPersianDigits(reviewedMissionNotes.length)} بازبینی ثبت‌شده
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {reviewedMissionNotes.slice(0, 12).map((a) => {
+                const mission = a.contentId
+                  ? missions.find((m) => m.id === a.contentId)
+                  : undefined;
+                const realm = REALMS.find((r) => r.bookId === a.bookId);
+                return (
+                  <div
+                    key={`notebook_rev_${a.id}`}
+                    className="rounded-2xl border border-[#E5DAC5] bg-[#FBF7EF] p-4 space-y-2.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-stone-900">
+                        {realm ? `${realm.bookTitle} · ` : ''}
+                        {a.topicId}
+                      </span>
+                      <span
+                        className={`font-bold shrink-0 ${
+                          a.isCorrect ? 'text-emerald-700' : 'text-amber-800'
+                        }`}
+                      >
+                        {a.isCorrect ? 'تأیید‌شده توسط معلم' : 'نیازمند تمرین و مرور'}
+                      </span>
+                    </div>
+
+                    {mission?.promptText && (
+                      <p className="text-stone-700 font-semibold leading-relaxed">
+                        سؤال: {mission.promptText}
+                      </p>
+                    )}
+
+                    {a.studentAnswer && (
+                      <p className="text-stone-600">
+                        پاسخ ثبت‌شده تو: <span className="font-bold text-stone-800">{a.studentAnswer}</span>
+                      </p>
+                    )}
+
+                    {a.correctedAnswer && (
+                      <p className="text-indigo-900 font-bold">
+                        پاسخ اصلاح‌شده معلم: {a.correctedAnswer}
+                      </p>
+                    )}
+
+                    {a.teacherFeedback && (
+                      <p className="rounded-xl border border-[#E5DAC5] bg-white px-3 py-2 text-stone-800 leading-relaxed">
+                        یادداشت معلم: {a.teacherFeedback}
+                      </p>
+                    )}
+
+                    {a.teacherVoiceNote && (
+                      <VoiceNotePlayer
+                        src={a.teacherVoiceNote}
+                        title="یادداشت صوتی معلم"
+                        compact
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
     </div>
   );
 }

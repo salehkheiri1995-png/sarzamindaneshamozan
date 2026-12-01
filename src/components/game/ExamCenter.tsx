@@ -380,6 +380,9 @@ export function ExamCenter({
                     {EXAM_TYPE_LABELS[ex.examType] || 'آزمون آموزشی'} · {realm?.bookTitle || 'جامع'} · زمان{' '}
                     {formatPersianDigits(ex.durationMinutes)} دقیقه
                   </span>
+                  {ex.teacherName && (
+                    <span className="text-indigo-800 font-bold">· معلم: {ex.teacherName}</span>
+                  )}
                   {ex.classroomName && (
                     <span className="text-teal-800 font-bold">· کلاس {ex.classroomName}</span>
                   )}

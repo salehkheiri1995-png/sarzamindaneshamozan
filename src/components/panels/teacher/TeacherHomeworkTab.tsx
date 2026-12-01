@@ -17,6 +17,7 @@ import {
   TeacherSubmissionRow,
   TeacherEnrollmentRow,
 } from './types';
+import { VoiceNotePlayer, VoiceNoteRecorder } from '../../common/VoiceNoteControl';
 import {
   BookOpenCheck,
   Sparkles,
@@ -92,7 +93,15 @@ export function TeacherHomeworkTab({
 
   // Inline grading drafts
   const [subGrades, setSubGrades] = useState<
-    Record<number, { score: string; feedback: string; status: 'graded' | 'needs_revision' }>
+    Record<
+      number,
+      {
+        score: string;
+        feedback: string;
+        status: 'graded' | 'needs_revision';
+        voiceNote?: string | null;
+      }
+    >
   >({});
   const [examGrades, setExamGrades] = useState<Record<number, { score: string; feedback: string }>>({});
 
@@ -226,12 +235,15 @@ export function TeacherHomeworkTab({
   const handleGradeSubmission = async (
     subId: number,
     defaultScore: number,
-    defaultFeedback: string
+    defaultFeedback: string,
+    defaultVoiceNote: string | null = null
   ) => {
     const draft = subGrades[subId];
     const score = draft?.score !== undefined && draft.score !== '' ? Number(draft.score) : defaultScore;
     const feedback = draft?.feedback !== undefined ? draft.feedback : defaultFeedback;
     const status = draft?.status || 'graded';
+    const voiceNote =
+      draft?.voiceNote !== undefined ? draft.voiceNote : defaultVoiceNote;
     try {
       await apiFetch(`/api/teacher/submissions/${subId}`, {
         method: 'PATCH',
@@ -242,6 +254,7 @@ export function TeacherHomeworkTab({
             (status === 'needs_revision'
               ? 'لطفاً بخش‌های نادرست را دوباره مرور و اصلاح کن.'
               : 'آفرین بر تلاش منظم و دقیق تو!'),
+          teacherVoiceNote: voiceNote,
           status,
         }),
       });
@@ -689,7 +702,12 @@ export function TeacherHomeworkTab({
                             feedback: sub.teacherFeedback || '',
                             status:
                               sub.status === 'needs_revision' ? 'needs_revision' : 'graded',
+                            voiceNote: sub.teacherVoiceNote ?? null,
                           };
+                          const resolvedVoiceNote =
+                            draft.voiceNote !== undefined
+                              ? draft.voiceNote
+                              : (sub.teacherVoiceNote ?? null);
                           const isExpanded = Boolean(expandedSubmissionIds[sub.id]);
                           const answersList = sub.answers || [];
                           return (
@@ -828,7 +846,8 @@ export function TeacherHomeworkTab({
                                     handleGradeSubmission(
                                       sub.id,
                                       20,
-                                      'آفرین بر تلاش منظم و دقیق تو!'
+                                      'آفرین بر تلاش منظم و دقیق تو!',
+                                      sub.teacherVoiceNote ?? null
                                     )
                                   }
                                   className="rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3 py-1.5 text-xs font-bold text-white cursor-pointer whitespace-nowrap"
@@ -836,6 +855,25 @@ export function TeacherHomeworkTab({
                                   ثبت بازخورد
                                 </button>
                               </div>
+
+                              <VoiceNoteRecorder
+                                compact
+                                value={resolvedVoiceNote}
+                                onChange={(audio) =>
+                                  setSubGrades((prev) => ({
+                                    ...prev,
+                                    [sub.id]: { ...draft, voiceNote: audio },
+                                  }))
+                                }
+                                label="ضبط یادداشت صوتی معلم برای دفتر تکالیف دانش‌آموز"
+                              />
+                              {sub.teacherVoiceNote && resolvedVoiceNote !== sub.teacherVoiceNote && (
+                                <VoiceNotePlayer
+                                  src={sub.teacherVoiceNote}
+                                  title="یادداشت صوتی قبلی ثبت‌شده"
+                                  compact
+                                />
+                              )}
                             </div>
                           );
                         })}

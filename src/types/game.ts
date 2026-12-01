@@ -1,4 +1,5 @@
 import { BookId, DifficultyLevel, QuestionType, RealmId } from '../shared/curriculum';
+import { TeacherArcadePackRow } from '../shared/arcadePacks';
 import { StudentProfile } from '../context/AuthContext';
 
 export interface MissionItem {
@@ -38,6 +39,7 @@ export interface MissionItem {
   reviewStatus: string;
   classroomId?: number | null;
   classroomName?: string | null;
+  teacherName?: string | null;
   completed?: boolean;
 }
 
@@ -49,10 +51,16 @@ export interface MissionAttemptItem {
   bookId: string;
   topicId: string;
   questionType: string;
+  studentAnswer?: string | null;
+  correctedAnswer?: string | null;
   isCorrect: boolean;
   scoreEarned: number;
   coinsEarned: number;
   durationSeconds: number;
+  teacherReviewed?: boolean;
+  teacherFeedback?: string | null;
+  teacherVoiceNote?: string | null;
+  reviewedAt?: string | null;
   nextReviewAt: string | null;
   createdAt: string;
 }
@@ -72,6 +80,7 @@ export interface HomeworkSubmissionItem {
   autoScore: number;
   teacherScore: number | null;
   teacherFeedback: string | null;
+  teacherVoiceNote?: string | null;
   status: 'submitted' | 'graded' | 'needs_revision';
   answers?: Array<{
     promptText: string;
@@ -85,6 +94,7 @@ export interface HomeworkItem {
   id: number;
   classroomId: number | null;
   classroomName?: string | null;
+  teacherName?: string | null;
   classroomIsActive?: boolean;
   creatorRole: string;
   gradeId: number;
@@ -113,6 +123,7 @@ export interface ExamItem {
   id: number;
   classroomId: number | null;
   classroomName?: string | null;
+  teacherName?: string | null;
   classroomIsActive?: boolean;
   gradeId: number;
   bookId: BookId;
@@ -157,6 +168,7 @@ export interface TeacherVideoItem {
   id: number;
   classroomId: number | null;
   classroomName?: string | null;
+  teacherName?: string | null;
   gradeId: number;
   bookId: BookId;
   chapterId: string;
@@ -206,6 +218,7 @@ export interface StudentWorldData {
   videos: TeacherVideoItem[];
   announcements: AnnouncementItem[];
   globalAnnouncements: AnnouncementItem[];
+  arcadePacks?: TeacherArcadePackRow[];
   rewardedChestsToday: number;
 }
 

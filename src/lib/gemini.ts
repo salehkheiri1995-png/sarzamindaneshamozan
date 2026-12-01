@@ -271,3 +271,409 @@ ${params.summaryText}
     nextWeekPlan: Array.isArray(parsed.nextWeekPlan) ? parsed.nextWeekPlan.map(String) : [],
   };
 }
+
+export async function generateArcadePackFromLessonWithAI(params: {
+  gradeId: number;
+  subjectTitle: string;
+  gameId:
+    | 'auto'
+    | 'castle_defense'
+    | 'word_science_hunt'
+    | 'balance_lab'
+    | 'space_rocket'
+    | 'memory_match'
+    | 'garden_sorter';
+  lessonText: string;
+}) {
+  const ai = getClient();
+
+  const gameGuides: Record<string, string> = {
+    castle_defense:
+      'برای بازی «دفاع از قلعه دانش» (castle_defense): یک قانون موج کوتاه (rulePrompt)، یک نکته آموزشی (learningTip) و ۶ تا ۱۰ گوی در targets بساز؛ حداقل ۳ گوی درست (isTarget: true) و حداقل ۳ گوی گمراه‌کننده ولی شبیه به موضوع درس (isTarget: false). متن هر گوی کوتاه (حداکثر ۳ تا ۴ کلمه یا عدد) باشد.',
+    word_science_hunt:
+      'برای بازی «شکارچی واژه‌ها و علوم» (word_science_hunt): یک موضوع کوتاه (categoryLabel)، یک دستور شکار (prompt)، یک نکته آموزشی (learningNote) و ۶ تا ۱۰ کارت در items بساز؛ حداقل ۳ کارت درست (isCorrect: true) و حداقل ۳ کارت تله اشتباه (isCorrect: false). متن هر کارت کوتاه باشد.',
+    space_rocket:
+      'برای بازی «موشک‌سواری سیاره‌های دانش» (space_rocket): یک نام سیاره مرتبط (planetName) و ۳ تا ۵ دروازه در gates بساز. هر دروازه یک پرسش کوتاه (prompt)، دقیقاً ۳ گزینه کوتاه در options، شماره مسیر درست correctLane (فقط 0 یا 1 یا 2) و یک توضیح کوتاه (explanation) داشته باشد.',
+    memory_match:
+      'برای بازی «جفت‌سازی جادویی و کشف گنج» (memory_match): یک زیرعنوان راهنما (subtitle) و ۴ تا ۶ جفت کارت در pairs بساز. هر جفت دارای left (سرنخ/پرسش کوتاه)، right (پاسخ/معادل کوتاه) و explanation (توضیح آموزشی) باشد.',
+    garden_sorter:
+      'برای بازی «باغبان هوشمند و گلخانه دانش» (garden_sorter): دو سبد متمایز (leftBasketLabel و leftBasketHint، rightBasketLabel و rightBasketHint)، یک راهنما (prompt) و ۶ تا ۸ کارت در items بساز که هر کارت با label، basket ("left" یا "right") و reason (دلیل آموزشی) مشخص شود.',
+    balance_lab:
+      'برای بازی «ترازوی تعادل و کسرها» (balance_lab): یک عنوان چالش (title)، یک مقدار هدف عددی مثبت (targetValue به صورت عدد مثل 24 یا 0.75) و برچسب آن (targetLabel مثل "۳/۴" یا "۲۴")، راهنما (hint)، توضیح تعادل (explanation) و ۴ تا ۶ وزنه در tokens بساز به طوری که ترکیبی از وزنه‌ها دقیقاً برابر targetValue شود (هر وزنه دارای label و value عددی مثبت باشد).',
+  };
+
+  if (params.gameId === 'auto') {
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: `معلم پایه ${params.gradeId} ابتدایی درس «${params.subjectTitle}» متن زیر را قرار داده است تا به یک بازی آموزشی تبدیل شود:
+---
+${params.lessonText}
+---
+
+۱. بر اساس نوع محتوای متن (محاسبه/ضرب/کسر، واژه/املا/مفاهیم علمی، پرسش سه‌گزینه‌ای، جفت‌های هم‌ارز/متضاد، دسته‌بندی دوتایی، یا برابری عددی/کسری)، بهترین بازی را از میان این ۶ بازی انتخاب کن و در recommendedGameId برگردان:
+- castle_defense
+- word_science_hunt
+- space_rocket
+- memory_match
+- garden_sorter
+- balance_lab
+
+۲. یک عنوان جذاب و کوتاه فارسی برای مرحله در title بنویس.
+۳. فقط فیلد تنظیمات مربوط به همان بازی انتخاب‌شده را (متناسب با ${params.gradeId} ابتدایی و دقیقاً برگرفته از متن درس بالا) پر کن:
+${Object.values(gameGuides).join('\n')}`,
+      config: {
+        systemInstruction:
+          'تو طراح بازی‌های آموزشی دوره ابتدایی ایران هستی. محتوای تولیدی باید ۱۰۰٪ برگرفته از متن درس معلم، دقیق، کودک‌فهم و منطبق بر اسکیمای JSON باشد.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            recommendedGameId: { type: Type.STRING },
+            title: { type: Type.STRING },
+            castle_defense: {
+              type: Type.OBJECT,
+              properties: {
+                rulePrompt: { type: Type.STRING },
+                learningTip: { type: Type.STRING },
+                targets: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      label: { type: Type.STRING },
+                      isTarget: { type: Type.BOOLEAN },
+                    },
+                    required: ['label', 'isTarget'],
+                  },
+                },
+              },
+              required: ['rulePrompt', 'learningTip', 'targets'],
+            },
+            word_science_hunt: {
+              type: Type.OBJECT,
+              properties: {
+                categoryLabel: { type: Type.STRING },
+                prompt: { type: Type.STRING },
+                learningNote: { type: Type.STRING },
+                items: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      label: { type: Type.STRING },
+                      isCorrect: { type: Type.BOOLEAN },
+                    },
+                    required: ['label', 'isCorrect'],
+                  },
+                },
+              },
+              required: ['categoryLabel', 'prompt', 'learningNote', 'items'],
+            },
+            space_rocket: {
+              type: Type.OBJECT,
+              properties: {
+                planetName: { type: Type.STRING },
+                gates: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      prompt: { type: Type.STRING },
+                      options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      correctLane: { type: Type.INTEGER },
+                      explanation: { type: Type.STRING },
+                    },
+                    required: ['prompt', 'options', 'correctLane', 'explanation'],
+                  },
+                },
+              },
+              required: ['planetName', 'gates'],
+            },
+            memory_match: {
+              type: Type.OBJECT,
+              properties: {
+                subtitle: { type: Type.STRING },
+                pairs: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      left: { type: Type.STRING },
+                      right: { type: Type.STRING },
+                      explanation: { type: Type.STRING },
+                    },
+                    required: ['left', 'right', 'explanation'],
+                  },
+                },
+              },
+              required: ['subtitle', 'pairs'],
+            },
+            garden_sorter: {
+              type: Type.OBJECT,
+              properties: {
+                prompt: { type: Type.STRING },
+                leftBasketLabel: { type: Type.STRING },
+                leftBasketHint: { type: Type.STRING },
+                rightBasketLabel: { type: Type.STRING },
+                rightBasketHint: { type: Type.STRING },
+                items: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      label: { type: Type.STRING },
+                      basket: { type: Type.STRING },
+                      reason: { type: Type.STRING },
+                    },
+                    required: ['label', 'basket', 'reason'],
+                  },
+                },
+              },
+              required: [
+                'prompt',
+                'leftBasketLabel',
+                'leftBasketHint',
+                'rightBasketLabel',
+                'rightBasketHint',
+                'items',
+              ],
+            },
+            balance_lab: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                targetLabel: { type: Type.STRING },
+                targetValue: { type: Type.NUMBER },
+                hint: { type: Type.STRING },
+                explanation: { type: Type.STRING },
+                tokens: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      label: { type: Type.STRING },
+                      value: { type: Type.NUMBER },
+                    },
+                    required: ['label', 'value'],
+                  },
+                },
+              },
+              required: ['title', 'targetLabel', 'targetValue', 'hint', 'explanation', 'tokens'],
+            },
+          },
+          required: ['recommendedGameId', 'title'],
+        },
+      },
+    });
+
+    const raw = (response.text ?? '{}').trim();
+    const parsed = safeParseAiJson<Record<string, unknown>>(
+      raw,
+      'تولید بازی توسط هوش مصنوعی ساختار معتبری نداشت. لطفاً دوباره تلاش کنید.'
+    );
+    const chosenId = String(parsed.recommendedGameId || 'space_rocket');
+    const validIds = [
+      'castle_defense',
+      'word_science_hunt',
+      'space_rocket',
+      'memory_match',
+      'garden_sorter',
+      'balance_lab',
+    ] as const;
+    const finalGameId = validIds.includes(chosenId as (typeof validIds)[number])
+      ? (chosenId as (typeof validIds)[number])
+      : 'space_rocket';
+    const rawConfig = parsed[finalGameId];
+    return {
+      gameId: finalGameId,
+      title: String(parsed.title || `بازی درس ${params.subjectTitle}`).trim(),
+      rawConfig,
+    };
+  }
+
+  const schemaByGame: Record<
+    Exclude<typeof params.gameId, 'auto'>,
+    Record<string, unknown>
+  > = {
+    castle_defense: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        rulePrompt: { type: Type.STRING },
+        learningTip: { type: Type.STRING },
+        targets: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              label: { type: Type.STRING },
+              isTarget: { type: Type.BOOLEAN },
+            },
+            required: ['label', 'isTarget'],
+          },
+        },
+      },
+      required: ['title', 'rulePrompt', 'learningTip', 'targets'],
+    },
+    word_science_hunt: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        categoryLabel: { type: Type.STRING },
+        prompt: { type: Type.STRING },
+        learningNote: { type: Type.STRING },
+        items: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              label: { type: Type.STRING },
+              isCorrect: { type: Type.BOOLEAN },
+            },
+            required: ['label', 'isCorrect'],
+          },
+        },
+      },
+      required: ['title', 'categoryLabel', 'prompt', 'learningNote', 'items'],
+    },
+    space_rocket: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        planetName: { type: Type.STRING },
+        gates: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              prompt: { type: Type.STRING },
+              options: { type: Type.ARRAY, items: { type: Type.STRING } },
+              correctLane: { type: Type.INTEGER },
+              explanation: { type: Type.STRING },
+            },
+            required: ['prompt', 'options', 'correctLane', 'explanation'],
+          },
+        },
+      },
+      required: ['title', 'planetName', 'gates'],
+    },
+    memory_match: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        subtitle: { type: Type.STRING },
+        pairs: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              left: { type: Type.STRING },
+              right: { type: Type.STRING },
+              explanation: { type: Type.STRING },
+            },
+            required: ['left', 'right', 'explanation'],
+          },
+        },
+      },
+      required: ['title', 'subtitle', 'pairs'],
+    },
+    garden_sorter: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        prompt: { type: Type.STRING },
+        leftBasketLabel: { type: Type.STRING },
+        leftBasketHint: { type: Type.STRING },
+        rightBasketLabel: { type: Type.STRING },
+        rightBasketHint: { type: Type.STRING },
+        items: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              label: { type: Type.STRING },
+              basket: { type: Type.STRING },
+              reason: { type: Type.STRING },
+            },
+            required: ['label', 'basket', 'reason'],
+          },
+        },
+      },
+      required: [
+        'title',
+        'prompt',
+        'leftBasketLabel',
+        'leftBasketHint',
+        'rightBasketLabel',
+        'rightBasketHint',
+        'items',
+      ],
+    },
+    balance_lab: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        challengeTitle: { type: Type.STRING },
+        targetLabel: { type: Type.STRING },
+        targetValue: { type: Type.NUMBER },
+        hint: { type: Type.STRING },
+        explanation: { type: Type.STRING },
+        tokens: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              label: { type: Type.STRING },
+              value: { type: Type.NUMBER },
+            },
+            required: ['label', 'value'],
+          },
+        },
+      },
+      required: [
+        'title',
+        'challengeTitle',
+        'targetLabel',
+        'targetValue',
+        'hint',
+        'explanation',
+        'tokens',
+      ],
+    },
+  };
+
+  const response = await ai.models.generateContent({
+    model: 'gemini-4-hydrogen',
+    contents: `معلم پایه ${params.gradeId} ابتدایی درس «${params.subjectTitle}» متن زیر را قرار داده است:
+---
+${params.lessonText}
+---
+
+بر اساس این متن درس، یک مرحله کامل، دقیق و متناسب با سن دانش‌آموز پایه ${params.gradeId} ابتدایی طراحی کن:
+${gameGuides[params.gameId]}
+همچنین در title یک عنوان کوتاه و جذاب برای این مرحله بنویس.`,
+    config: {
+      systemInstruction:
+        'تو طراح بازی‌های آموزشی دوره ابتدایی ایران هستی. محتوای تولیدی باید ۱۰۰٪ برگرفته از متن درس معلم، دقیق، کودک‌فهم و منطبق بر اسکیمای JSON باشد.',
+      responseMimeType: 'application/json',
+      responseSchema: schemaByGame[params.gameId],
+    },
+  });
+
+  const raw = (response.text ?? '{}').trim();
+  const parsed = safeParseAiJson<Record<string, unknown>>(
+    raw,
+    'تولید بازی توسط هوش مصنوعی ساختار معتبری نداشت. لطفاً دوباره تلاش کنید.'
+  );
+  const title = String(parsed.title || `بازی درس ${params.subjectTitle}`).trim();
+  const rawConfig =
+    params.gameId === 'balance_lab'
+      ? { ...parsed, title: String(parsed.challengeTitle || parsed.title || title) }
+      : parsed;
+
+  return {
+    gameId: params.gameId,
+    title,
+    rawConfig,
+  };
+}

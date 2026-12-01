@@ -25,7 +25,12 @@ const defaultJsonParser = express.json({ limit: '256kb' });
 const largeJsonParser = express.json({ limit: '6mb' });
 
 app.use((req: Request, res: Response, next: NextFunction) => {
-  if (req.method === 'POST' && LARGE_UPLOAD_PATHS.has(req.path)) {
+  const isLargePatch =
+    req.method === 'PATCH' &&
+    (req.path.startsWith('/api/teacher/mission-attempts/') ||
+      req.path.startsWith('/api/teacher/submissions/') ||
+      req.path.startsWith('/api/teacher/questions/'));
+  if ((req.method === 'POST' && LARGE_UPLOAD_PATHS.has(req.path)) || isLargePatch) {
     return largeJsonParser(req, res, next);
   }
   return defaultJsonParser(req, res, next);

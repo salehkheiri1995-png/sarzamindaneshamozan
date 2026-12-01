@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
   adEvents,
@@ -14,14 +14,19 @@ import {
   homeworks,
   missionAttempts,
   studentProfiles,
+  teacherArcadePacks,
   teacherVideos,
   users,
 } from '../db/schema.ts';
+import {
+  ALLOWED_ARCADE_BOOK_IDS,
+  type ArcadePackConfig,
+} from '../shared/arcadePacks.ts';
 import { ensureCurriculumSeeded } from '../db/seed.ts';
 import { requireAuth, AuthRequest } from '../middleware/auth.ts';
 import { hashPassword } from '../lib/auth-crypto.ts';
 import { SHOP_ITEMS, BookId } from '../shared/curriculum.ts';
-import { normalizeDailyQuestState } from '../shared/gamification.ts';
+import { SHOP_HONOR_BADGES, normalizeDailyQuestState } from '../shared/gamification.ts';
 import {
   computeUpdatedStreakAndQuest,
   createNotifications,
@@ -333,6 +338,7 @@ studentsRouter.get('/students/:id/world', requireAuth, async (req: AuthRequest, 
         gradeId: classrooms.gradeId,
         joinCode: classrooms.joinCode,
         isActive: classrooms.isActive,
+        teacherUid: classrooms.teacherUid,
         teacherName: users.displayName,
       })
       .from(classroomEnrollments)
@@ -341,7 +347,11 @@ studentsRouter.get('/students/:id/world', requireAuth, async (req: AuthRequest, 
       .where(eq(classroomEnrollments.studentId, studentId));
 
     const classMap = new Map(enrollments.map((e) => [e.classroomId, e]));
+    const teacherNameByUid = new Map(
+      enrollments.map((e) => [e.teacherUid, e.teacherName || 'معلم کلاس'])
+    );
     const enrolledClassIds = enrollments.map((e) => e.classroomId);
+    const enrolledTeacherUids = [...new Set(enrollments.map((e) => e.teacherUid))];
 
     const missions = await db
       .select()
@@ -386,7 +396,13 @@ studentsRouter.get('/students/:id/world', requireAuth, async (req: AuthRequest, 
       .where(eq(homeworkSubmissions.studentId, studentId))
       .orderBy(desc(homeworkSubmissions.submittedAt));
 
-    const examConditions = [and(eq(exams.gradeId, student.gradeId), isNull(exams.classroomId))];
+    const examConditions = [
+      and(
+        eq(exams.gradeId, student.gradeId),
+        isNull(exams.classroomId),
+        eq(exams.examType, 'placement')
+      ),
+    ];
     if (enrolledClassIds.length > 0) {
       examConditions.push(
         and(eq(exams.gradeId, student.gradeId), inArray(exams.classroomId, enrolledClassIds))
@@ -479,18 +495,38 @@ studentsRouter.get('/students/:id/world', requireAuth, async (req: AuthRequest, 
       (e) => e.createdAt && new Date(e.createdAt) >= startOfDay
     ).length;
 
+    const arcadePacksRaw =
+      enrolledClassIds.length > 0
+        ? await db
+            .select()
+            .from(teacherArcadePacks)
+            .where(
+              and(
+                eq(teacherArcadePacks.isActive, true),
+                inArray(teacherArcadePacks.classroomId, enrolledClassIds)
+              )
+            )
+            .orderBy(desc(teacherArcadePacks.updatedAt), desc(teacherArcadePacks.id))
+        : [];
+
     res.json({
       student: sanitizeStudent(student),
       missions: missions.map((m) => ({
         ...m,
         classroomName: m.classroomId ? classMap.get(m.classroomId)?.classroomName || null : null,
+        teacherName: m.classroomId ? classMap.get(m.classroomId)?.teacherName || 'معلم کلاس' : null,
         payload: safeJsonParse<Record<string, unknown>>(m.payloadJson, {}),
         completed: completedIds.has(m.id),
       })),
       recommendedMissionId: recommendedMission?.id ?? null,
       attempts,
       enrollments: enrollments.map((e) => ({
-        ...e,
+        enrollmentId: e.enrollmentId,
+        classroomId: e.classroomId,
+        classroomName: e.classroomName,
+        gradeId: e.gradeId,
+        joinCode: e.joinCode,
+        isActive: e.isActive,
         teacherName: e.teacherName || 'معلم کلاس',
       })),
       homeworks: studentHomeworks.map((h) => {
@@ -498,6 +534,7 @@ studentsRouter.get('/students/:id/world', requireAuth, async (req: AuthRequest, 
         return {
           ...h,
           classroomName: h.classroomId ? classMap.get(h.classroomId)?.classroomName || null : null,
+          teacherName: h.classroomId ? classMap.get(h.classroomId)?.teacherName || 'معلم کلاس' : null,
           classroomIsActive: h.classroomId ? classMap.get(h.classroomId)?.isActive ?? true : true,
           questions: safeJsonParse<unknown[]>(h.questionsJson, []),
           submission: sub
@@ -513,6 +550,7 @@ studentsRouter.get('/students/:id/world', requireAuth, async (req: AuthRequest, 
       exams: gradeExams.map((e) => ({
         ...e,
         classroomName: e.classroomId ? classMap.get(e.classroomId)?.classroomName || null : null,
+        teacherName: e.classroomId ? classMap.get(e.classroomId)?.teacherName || 'معلم کلاس' : null,
         classroomIsActive: e.classroomId ? classMap.get(e.classroomId)?.isActive ?? true : true,
         questions: safeJsonParse<unknown[]>(e.questionsJson, []),
       })),
@@ -536,11 +574,27 @@ studentsRouter.get('/students/:id/world', requireAuth, async (req: AuthRequest, 
       videos: videos.map((v) => ({
         ...v,
         classroomName: v.classroomId ? classMap.get(v.classroomId)?.classroomName || null : null,
+        teacherName: v.classroomId ? classMap.get(v.classroomId)?.teacherName || 'معلم کلاس' : null,
         followUpQuestion: safeJsonParse<Record<string, unknown>>(v.followUpQuestionJson, {}),
       })),
       announcements: classAnnouncements.map((a) => ({
         ...a,
         classroomName: a.classroomId ? classMap.get(a.classroomId)?.classroomName || null : null,
+      })),
+      arcadePacks: arcadePacksRaw.map((pack) => ({
+        id: pack.id,
+        teacherUid: pack.teacherUid,
+        classroomId: pack.classroomId,
+        classroomName: pack.classroomId ? classMap.get(pack.classroomId)?.classroomName || null : null,
+        teacherName: teacherNameByUid.get(pack.teacherUid) || 'معلم کلاس',
+        gradeId: pack.gradeId,
+        gameId: pack.gameId,
+        bookId: pack.bookId,
+        title: pack.title,
+        config: safeJsonParse<ArcadePackConfig>(pack.configJson, {} as ArcadePackConfig),
+        isActive: pack.isActive,
+        createdAt: pack.createdAt,
+        updatedAt: pack.updatedAt,
       })),
       globalAnnouncements,
       rewardedChestsToday,
@@ -707,6 +761,121 @@ studentsRouter.post('/students/:id/daily-quest/claim', requireAuth, async (req: 
   }
 });
 
+studentsRouter.post('/students/:id/arcade-reward', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const studentId = Number(req.params.id);
+    if (!Number.isInteger(studentId)) {
+      return res.status(400).json({ error: 'شناسه دانش‌آموز نامعتبر است.' });
+    }
+    const access = await verifyStudentAccess(studentId, req);
+    if (access.status === 'not_found') return res.status(404).json({ error: 'دانش‌آموز یافت نشد.' });
+    if (access.status === 'forbidden') return res.status(403).json({ error: 'دسترسی غیرمجاز.' });
+
+    const { student } = access;
+    const {
+      gameId,
+      correctHits,
+      totalRounds,
+      won,
+      durationSeconds,
+      bookId,
+      topicId,
+    } = req.body as {
+      gameId?: string;
+      correctHits?: number;
+      totalRounds?: number;
+      won?: boolean;
+      durationSeconds?: number;
+      bookId?: string;
+      topicId?: string;
+    };
+
+    const allowedGames = new Set([
+      'castle_defense',
+      'word_science_hunt',
+      'balance_lab',
+      'space_rocket',
+      'memory_match',
+      'garden_sorter',
+    ]);
+    const safeGameId = allowedGames.has(String(gameId)) ? String(gameId) : 'castle_defense';
+    const safeHits = Math.max(0, Math.min(50, Math.round(Number(correctHits) || 0)));
+    const safeRounds = Math.max(1, Math.min(50, Math.round(Number(totalRounds) || 1)));
+    const safeDuration = Math.max(5, Math.min(900, Math.round(Number(durationSeconds) || 45)));
+
+    const coinsEarned = Math.min(60, Math.max(5, safeHits * 4 + (won ? 15 : 0)));
+    const scoreEarned = Math.min(120, Math.max(10, safeHits * 8 + (won ? 25 : 0)));
+    const safeBookId = ALLOWED_ARCADE_BOOK_IDS.includes(String(bookId))
+      ? String(bookId)
+      : safeGameId === 'word_science_hunt'
+        ? 'persian'
+        : safeGameId === 'space_rocket' || safeGameId === 'garden_sorter'
+          ? 'science'
+          : 'math';
+    const topicFallbackMap: Record<string, string> = {
+      castle_defense: 'محاسبه و دقت سریع',
+      word_science_hunt: 'واژه‌آموزی و علوم',
+      balance_lab: 'ترازو و کسرها',
+      space_rocket: 'موشک‌سواری سیاره‌های دانش',
+      memory_match: 'جفت‌سازی جادویی و کشف گنج',
+      garden_sorter: 'باغبان هوشمند و چرخه طبیعت',
+    };
+    const safeTopic =
+      typeof topicId === 'string' && topicId.trim()
+        ? topicId.trim().slice(0, 80)
+        : topicFallbackMap[safeGameId] || 'بازی آموزشی';
+
+    const [attempt] = await db
+      .insert(missionAttempts)
+      .values({
+        studentId,
+        contentId: null,
+        gradeId: student.gradeId,
+        bookId: safeBookId,
+        topicId: safeTopic,
+        questionType: safeGameId,
+        studentAnswer: `${safeHits}/${safeRounds}`,
+        isCorrect: safeHits > 0,
+        scoreEarned,
+        coinsEarned,
+        durationSeconds: safeDuration,
+        nextReviewAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
+      })
+      .returning();
+
+    const minutesAdded = Math.max(1, Math.round(safeDuration / 60));
+    const streakAndQuest = computeUpdatedStreakAndQuest(student, safeHits >= 2);
+
+    const [updatedStudent] = await db
+      .update(studentProfiles)
+      .set({
+        coins: student.coins + coinsEarned,
+        xp: student.xp + scoreEarned,
+        minutesUsedToday: student.minutesUsedToday + minutesAdded,
+        lastGameType: safeGameId,
+        ...streakAndQuest,
+      })
+      .where(eq(studentProfiles.id, studentId))
+      .returning();
+
+    const newlyUnlockedBadges = await evaluateAndAwardBadges(studentId);
+    const [latestStudent] = newlyUnlockedBadges.length
+      ? await db.select().from(studentProfiles).where(eq(studentProfiles.id, studentId)).limit(1)
+      : [updatedStudent];
+
+    res.json({
+      attempt,
+      coinsEarned,
+      scoreEarned,
+      student: sanitizeStudent(latestStudent || updatedStudent),
+      newlyUnlockedBadges,
+    });
+  } catch (error: unknown) {
+    console.error('POST /api/students/:id/arcade-reward failed:', error);
+    res.status(500).json({ error: 'ثبت امتیاز بازی آموزشی با خطا مواجه شد.' });
+  }
+});
+
 studentsRouter.get('/students/:id/leaderboard', requireAuth, async (req: AuthRequest, res) => {
   try {
     const studentId = Number(req.params.id);
@@ -801,13 +970,25 @@ studentsRouter.get('/students/:id/adaptive-practice', requireAuth, async (req: A
       .slice(0, 4)
       .map(([topic]) => topic);
 
+    const enrollmentsForAdaptive = await db
+      .select({ classroomId: classroomEnrollments.classroomId })
+      .from(classroomEnrollments)
+      .where(eq(classroomEnrollments.studentId, studentId));
+    const adaptiveClassIds = enrollmentsForAdaptive.map((e) => e.classroomId);
+
     const approvedMissions = await db
       .select()
       .from(educationalContent)
       .where(
         and(
           eq(educationalContent.gradeId, student.gradeId),
-          eq(educationalContent.reviewStatus, 'approved')
+          eq(educationalContent.reviewStatus, 'approved'),
+          adaptiveClassIds.length > 0
+            ? or(
+                isNull(educationalContent.classroomId),
+                inArray(educationalContent.classroomId, adaptiveClassIds)
+              )
+            : isNull(educationalContent.classroomId)
         )
       )
       .orderBy(educationalContent.id);
@@ -990,7 +1171,76 @@ studentsRouter.post('/students/:id/shop/buy', requireAuth, async (req: AuthReque
     if (access.status === 'forbidden') return res.status(403).json({ error: 'دسترسی غیرمجاز.' });
 
     const { student } = access;
-    const { itemId } = req.body as { itemId?: string };
+    const { itemId, badgeId } = req.body as { itemId?: string; badgeId?: string };
+
+    if (badgeId) {
+      const badge = SHOP_HONOR_BADGES.find((b) => b.id === badgeId);
+      if (!badge) {
+        return res.status(404).json({ error: 'نشان افتخار مورد نظر یافت نشد.' });
+      }
+
+      const earned = safeJsonParse<string[]>(student.earnedBadges, []);
+      if (earned.includes(badge.id)) {
+        return res.status(400).json({ error: 'این نشان افتخار قبلاً در کلکسیون تو ثبت شده است.' });
+      }
+      if (student.coins < badge.shopPrice) {
+        return res
+          .status(400)
+          .json({ error: 'سکه‌های تو برای خرید این نشان افتخار هنوز کافی نیست!' });
+      }
+
+      const nextEarned = [...new Set([...earned, badge.id])];
+      const updatedRows = await db
+        .update(studentProfiles)
+        .set({
+          coins: sql`${studentProfiles.coins} - ${badge.shopPrice}`,
+          earnedBadges: JSON.stringify(nextEarned),
+        })
+        .where(and(eq(studentProfiles.id, studentId), gte(studentProfiles.coins, badge.shopPrice)))
+        .returning();
+
+      if (updatedRows.length === 0) {
+        return res
+          .status(400)
+          .json({ error: 'سکه‌های تو برای خرید این نشان افتخار هنوز کافی نیست!' });
+      }
+
+      await createNotifications([
+        {
+          studentId: student.id,
+          role: 'student',
+          title: `نشان افتخار «${badge.title}» دریافت شد!`,
+          body: badge.description,
+          type: 'badge',
+        },
+        {
+          recipientUid: student.parentUid,
+          studentId: student.id,
+          role: 'parent',
+          title: `نشان افتخار جدید برای ${student.nickname}: ${badge.title}`,
+          body: badge.description,
+          type: 'badge',
+        },
+      ]);
+
+      const extraBadges = await evaluateAndAwardBadges(studentId);
+      const [latestStudent] = await db
+        .select()
+        .from(studentProfiles)
+        .where(eq(studentProfiles.id, studentId))
+        .limit(1);
+
+      const newlyUnlockedBadges = [
+        badge,
+        ...extraBadges.filter((b) => b.id !== badge.id),
+      ];
+
+      return res.json({
+        student: sanitizeStudent(latestStudent || updatedRows[0]),
+        newlyUnlockedBadges,
+      });
+    }
+
     const item = SHOP_ITEMS.find((i) => i.id === itemId);
     if (!item) return res.status(404).json({ error: 'آیتم در فروشگاه یافت نشد.' });
 
