@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">سرزمین دانش‌آموزان قهرمان</string>
+    <string name="title_activity_main">سرزمین دانش‌آموزان قهرمان</string>
+    <string name="package_name">ir.sarzamin.danesh</string>
+    <string name="custom_url_scheme">ir.sarzamin.danesh</string>
+</resources>

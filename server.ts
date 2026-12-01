@@ -16,6 +16,38 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.set('trust proxy', 1);
 
+const allowedCorsOrigins = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const origin = req.headers.origin;
+  const allowOrigin =
+    !origin || allowedCorsOrigins.length === 0
+      ? origin || '*'
+      : allowedCorsOrigins.includes(origin)
+        ? origin
+        : '';
+
+  if (allowOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', allowOrigin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(allowOrigin ? 204 : 403);
+  }
+
+  if (origin && allowedCorsOrigins.length > 0 && !allowedCorsOrigins.includes(origin)) {
+    return res.status(403).json({ error: 'Origin not allowed' });
+  }
+
+  next();
+});
+
 const LARGE_UPLOAD_PATHS = new Set([
   '/api/teacher/questions',
   '/api/ai/convert-homework',

@@ -6,7 +6,32 @@ export function registerTokenGetter(getter: () => Promise<string | null>) {
   cachedTokenGetter = getter;
 }
 
+import { Capacitor } from '@capacitor/core';
+
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim();
+const API_BASE_URL = rawApiBase.replace(/\/+$/, '');
+
+export function getApiBaseUrl() {
+  return API_BASE_URL;
+}
+
+export function resolveApiUrl(url: string): string {
+  if (/^https?:\/\//i.test(url)) return url;
+  if (!API_BASE_URL) return url;
+  if (url.startsWith('/')) return `${API_BASE_URL}${url}`;
+  return `${API_BASE_URL}/${url}`;
+}
+
+export function assertApiConfiguredForNative() {
+  if (Capacitor.isNativePlatform() && !API_BASE_URL) {
+    throw new Error(
+      'آدرس سرور تنظیم نشده است. برای کارکرد اپ روی موبایل، VITE_API_BASE_URL را هنگام build تنظیم کنید.'
+    );
+  }
+}
+
 export async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  assertApiConfiguredForNative();
   let token: string | null = null;
   if (cachedTokenGetter) {
     token = await cachedTokenGetter();
@@ -23,7 +48,7 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(url, {
+  const response = await fetch(resolveApiUrl(url), {
     ...options,
     headers,
   });

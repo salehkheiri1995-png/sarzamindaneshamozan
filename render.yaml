@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sarzamin-danesh-api
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: "true"
+      - key: CORS_ORIGIN
+        value: https://localhost,capacitor://localhost,http://localhost
